@@ -36,6 +36,7 @@ import {
   takePhotoWithCamera,
   extractCardFromImage,
   type OcrExtractionResult,
+  type ProcessedImageResult,
 } from "@/src/services/ocr-service";
 import OcrConfirmationModal from "@/src/features/search/OcrConfirmationModal";
 import CardCaptureOverlay from "@/src/components/CardCaptureOverlay";
@@ -237,6 +238,7 @@ export default function SearchScreen() {
   const requestId = useRef(0);
 
   const [scannedImageUri, setScannedImageUri] = useState<string | null>(null);
+  const [scannedImageResult, setScannedImageResult] = useState<ProcessedImageResult | null>(null);
   const [extractedCard, setExtractedCard] = useState<OcrExtractionResult | null>(null);
   const [isScanning, setIsScanning] = useState(false);
   const [isCameraOpen, setIsCameraOpen] = useState(false);
@@ -249,6 +251,7 @@ export default function SearchScreen() {
         if (res) {
           const extracted = await extractCardFromImage(res.croppedUri, res.width, res.height);
           setScannedImageUri(res.croppedUri);
+          setScannedImageResult(res);
           setExtractedCard(extracted);
         }
       } catch (e) {
@@ -268,6 +271,7 @@ export default function SearchScreen() {
       if (res) {
         const extracted = await extractCardFromImage(res.croppedUri, res.width, res.height);
         setScannedImageUri(res.croppedUri);
+        setScannedImageResult(res);
         setExtractedCard(extracted);
       }
     } catch (e) {
@@ -826,13 +830,16 @@ export default function SearchScreen() {
       <OcrConfirmationModal
         imageUri={scannedImageUri}
         extracted={extractedCard}
+        imageResult={scannedImageResult}
         onClose={() => {
           setScannedImageUri(null);
+          setScannedImageResult(null);
           setExtractedCard(null);
         }}
         onConfirmSearch={(searchQuery) => {
           setQuery(searchQuery);
           setScannedImageUri(null);
+          setScannedImageResult(null);
           setExtractedCard(null);
         }}
       />
@@ -845,6 +852,7 @@ export default function SearchScreen() {
           try {
             const extracted = await extractCardFromImage(croppedUri, width, height);
             setScannedImageUri(croppedUri);
+            setScannedImageResult(null);
             setExtractedCard(extracted);
           } catch (e) {
             Alert.alert("OCR Error", e instanceof Error ? e.message : "Could not process card image.");

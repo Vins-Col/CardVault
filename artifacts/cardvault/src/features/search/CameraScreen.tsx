@@ -6,12 +6,14 @@ import {
   Pressable,
   Modal,
   Alert,
+  LayoutChangeEvent,
 } from "react-native";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { Feather } from "@expo/vector-icons";
 import { useColors } from "@/hooks/useColors";
 import CardCaptureOverlay from "@/src/components/CardCaptureOverlay";
 import { pickImageFromGallery, processCapturedImageUri } from "@/src/services/ocr/image-acquisition";
+import { getOverlayFrame } from "@/src/services/ocr/geometry";
 
 interface CameraScreenProps {
   visible: boolean;
@@ -28,6 +30,7 @@ export default function CameraScreen({
   const [permission, requestPermission] = useCameraPermissions();
   const cameraRef = useRef<CameraView>(null);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [previewSize, setPreviewSize] = useState<{ width: number; height: number } | null>(null);
 
   if (!visible) {
     return null;
@@ -61,8 +64,23 @@ export default function CameraScreen({
     );
   }
 
+  const handleCameraLayout = (event: LayoutChangeEvent) => {
+    const { width, height } = event.nativeEvent.layout;
+    if (width > 0 && height > 0) {
+      setPreviewSize({ width, height });
+      const frame = getOverlayFrame(width, height);
+      console.log(
+        `[CameraView Layout]\n\nPreview dimensions:\n${width}x${height}\n\nOverlay frame:\n${Math.round(frame.x)},${Math.round(frame.y)},${Math.round(frame.width)},${Math.round(frame.height)}`
+      );
+    }
+  };
+
   const handleCapturePhoto = async () => {
     if (!cameraRef.current || isProcessing) return;
+    if (!previewSize || previewSize.width <= 0 || previewSize.height <= 0) {
+      console.warn("[Camera V3] Warning: Capture blocked because valid preview dimensions are unavailable.");
+      return;
+    }
     setIsProcessing(true);
     try {
       const photo = await cameraRef.current.takePictureAsync({
@@ -72,10 +90,14 @@ export default function CameraScreen({
       if (!photo || !photo.uri) {
         throw new Error("Failed to capture photo.");
       }
+      const overlayFrame = getOverlayFrame(previewSize.width, previewSize.height);
       const res = await processCapturedImageUri(
         photo.uri,
         photo.width,
         photo.height,
+        previewSize.width,
+        previewSize.height,
+        overlayFrame,
       );
       onCapture(res.croppedUri, res.width, res.height);
     } catch (e) {
@@ -109,7 +131,11 @@ export default function CameraScreen({
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <View style={styles.container}>
-        <CameraView style={styles.camera} ref={cameraRef} />
+        <CameraView
+          style={styles.camera}
+          ref={cameraRef}
+          onLayout={handleCameraLayout}
+        />
         <CardCaptureOverlay visible={true} />
 
         <View style={styles.overlayContainer} pointerEvents="box-none">

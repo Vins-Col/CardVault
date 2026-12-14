@@ -14,12 +14,15 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useColors } from "@/hooks/useColors";
 import type { OcrExtractionResult } from "@/src/services/ocr-service";
 import { constructSearchQuery } from "@/src/services/ocr-service";
+import OcrCalibrationDebugView from "./OcrCalibrationDebugView";
+import type { ProcessedImageResult } from "@/src/services/ocr/image-acquisition";
 
 interface OcrConfirmationModalProps {
   imageUri: string | null;
   extracted: OcrExtractionResult | null;
   onClose: () => void;
   onConfirmSearch: (searchQuery: string) => void;
+  imageResult?: ProcessedImageResult | null;
 }
 
 export default function OcrConfirmationModal({
@@ -27,6 +30,7 @@ export default function OcrConfirmationModal({
   extracted,
   onClose,
   onConfirmSearch,
+  imageResult,
 }: OcrConfirmationModalProps) {
   const colors = useColors();
   const [name, setName] = useState(extracted?.name ?? "");
@@ -34,6 +38,7 @@ export default function OcrConfirmationModal({
   const [collectorNumber, setCollectorNumber] = useState(
     extracted?.collectorNumber ?? "",
   );
+  const [showDebug, setShowDebug] = useState(false);
 
   useEffect(() => {
     if (extracted) {
@@ -105,6 +110,39 @@ export default function OcrConfirmationModal({
                 <Text style={[styles.warningText, { color: colors.foreground }]}>
                   OCR confidence is low. Please review and edit the extracted details before searching.
                 </Text>
+              </View>
+            ) : null}
+
+            {__DEV__ ? (
+              <View style={styles.debugContainer}>
+                <Pressable
+                  style={[styles.debugToggleButton, { backgroundColor: colors.card, borderColor: colors.border }]}
+                  onPress={() => setShowDebug((prev) => !prev)}
+                >
+                  <Text style={[styles.debugToggleText, { color: colors.foreground }]}>
+                    {showDebug ? "Hide Calibration Debug Visualizer" : "Show Calibration Debug Visualizer"}
+                  </Text>
+                  <Feather name={showDebug ? "chevron-up" : "chevron-down"} size={16} color={colors.foreground} />
+                </Pressable>
+                {showDebug ? (
+                  <OcrCalibrationDebugView
+                    imageUri={imageUri}
+                    extracted={extracted}
+                    originalUri={imageResult?.originalUri}
+                    originalWidth={imageResult?.originalWidth}
+                    originalHeight={imageResult?.originalHeight}
+                    processedWidth={imageResult?.width}
+                    processedHeight={imageResult?.height}
+                    rotation={imageResult?.rotation}
+                    previewWidth={imageResult?.previewWidth}
+                    previewHeight={imageResult?.previewHeight}
+                    overlayFrame={imageResult?.overlayFrame}
+                    scale={imageResult?.scale}
+                    offsetX={imageResult?.offsetX}
+                    offsetY={imageResult?.offsetY}
+                    crop={imageResult?.crop}
+                  />
+                ) : null}
               </View>
             ) : null}
 
@@ -244,6 +282,23 @@ const styles = StyleSheet.create({
     fontSize: 13,
     flex: 1,
     lineHeight: 18,
+  },
+  debugContainer: {
+    marginTop: 8,
+    marginBottom: 16,
+  },
+  debugToggleButton: {
+    minHeight: 44,
+    borderRadius: 10,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  debugToggleText: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 13,
   },
   inputLabel: {
     fontFamily: "Inter_600SemiBold",

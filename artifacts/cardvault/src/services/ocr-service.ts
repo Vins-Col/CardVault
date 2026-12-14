@@ -8,6 +8,7 @@ export type {
 export {
   pickImageFromGallery,
   takePhotoWithCamera,
+  type ProcessedImageResult,
 } from "./ocr/image-acquisition";
 
 export { parseOcrText } from "./ocr/ocr-parser";
